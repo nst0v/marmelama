@@ -42,9 +42,71 @@
                 <span>Я даю согласие на обработку персональных данных на условиях <a href="{{ route('personal-data-consent') }}" target="_blank" rel="noopener noreferrer">Согласия</a>.</span>
             </label>
             <p class="contact-privacy-note">Перед отправкой ознакомьтесь с <a href="{{ route('politics') }}" target="_blank" rel="noopener noreferrer">Политикой обработки персональных данных</a>.</p>
-            @if($errors->any())<div class="form-errors">Проверьте заполнение полей.</div>@endif
+            @if(config('services.smartcaptcha.enabled'))
+                <div id="contact-captcha" data-sitekey="{{ config('services.smartcaptcha.site_key') }}" style="height:100px"></div>
+                <p id="contact-captcha-status" class="contact-privacy-note" role="status" tabindex="-1">Подтвердите, что вы не робот.</p>
+                <noscript><p class="form-errors">Для проверки защиты от спама включите JavaScript или свяжитесь с нами по телефону.</p></noscript>
+            @endif
+            @if($errors->any())
+                <div class="form-errors" role="alert">
+                    @foreach($errors->all() as $error)
+                        <p>{{ $error }}</p>
+                    @endforeach
+                </div>
+            @endif
             <button class="button" type="submit">Отправить сообщение</button>
         </form>
     </div>
 </section>
+@if(config('services.smartcaptcha.enabled'))
+    <script>
+        (() => {
+            const form = document.getElementById('contact-form');
+            const container = document.getElementById('contact-captcha');
+            const status = document.getElementById('contact-captcha-status');
+            let widgetId = null;
+
+            window.marmelamaSmartCaptchaLoadError = () => {
+                status.textContent = 'Не удалось загрузить проверку. Попробуйте позже или свяжитесь с нами по телефону.';
+            };
+
+            window.marmelamaSmartCaptchaReady = () => {
+                if (!window.smartCaptcha) {
+                    window.marmelamaSmartCaptchaLoadError();
+                    return;
+                }
+
+                widgetId = window.smartCaptcha.render(container, {
+                    sitekey: container.dataset.sitekey,
+                    hl: 'ru',
+                    callback: (token) => {
+                        status.textContent = token ? 'Проверка пройдена.' : 'Подтвердите, что вы не робот.';
+                    },
+                });
+
+                window.smartCaptcha.subscribe(widgetId, 'token-expired', () => {
+                    window.smartCaptcha.reset(widgetId);
+                    status.textContent = 'Срок проверки истёк. Подтвердите ещё раз, что вы не робот.';
+                });
+                window.smartCaptcha.subscribe(widgetId, 'network-error', () => {
+                    status.textContent = 'Ошибка соединения при проверке. Попробуйте пройти её ещё раз.';
+                });
+                window.smartCaptcha.subscribe(widgetId, 'javascript-error', window.marmelamaSmartCaptchaLoadError);
+            };
+
+            form.addEventListener('submit', (event) => {
+                if (!window.smartCaptcha || widgetId === null) {
+                    event.preventDefault();
+                    window.marmelamaSmartCaptchaLoadError();
+                    status.focus();
+                } else if (!window.smartCaptcha.getResponse(widgetId)) {
+                    event.preventDefault();
+                    status.textContent = 'Подтвердите, что вы не робот, перед отправкой сообщения.';
+                    status.focus();
+                }
+            });
+        })();
+    </script>
+    <script src="https://smartcaptcha.cloud.yandex.ru/captcha.js?render=onload&amp;onload=marmelamaSmartCaptchaReady" defer onerror="window.marmelamaSmartCaptchaLoadError()"></script>
+@endif
 @endsection

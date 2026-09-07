@@ -5,8 +5,10 @@ namespace App\Filament\Resources\ContactRequests\Schemas;
 use App\Models\ContactRequest;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 
 class ContactRequestForm
 {
@@ -19,9 +21,20 @@ class ContactRequestForm
                     ->schema([
                         Select::make('status')
                             ->label('Статус')
-                            ->options(ContactRequest::STATUSES)
+                            ->options(Arr::except(ContactRequest::STATUSES, ['spam']))
+                            ->visible(fn (ContactRequest $record): bool => $record->status !== 'spam')
+                            ->dehydrated(fn (ContactRequest $record): bool => $record->status !== 'spam')
                             ->required()
                             ->native(false),
+                        TextEntry::make('status_label')
+                            ->label('Статус')
+                            ->visible(fn (ContactRequest $record): bool => $record->status === 'spam')
+                            ->helperText('Чтобы вернуть заявку в работу, нажмите «Восстановить».'),
+                        TextEntry::make('spam_reason_labels')
+                            ->label('Причина отметки «Спам»')
+                            ->visible(fn (ContactRequest $record): bool => $record->status === 'spam')
+                            ->listWithLineBreaks()
+                            ->columnSpanFull(),
                         Textarea::make('internal_notes')
                             ->label('Внутренняя заметка')
                             ->helperText('Эта заметка видна только в админке.')

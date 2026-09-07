@@ -14,7 +14,7 @@ Route::get('/reviews', [SiteController::class, 'reviews'])->name('reviews');
 Route::get('/delivery', [SiteController::class, 'delivery'])->name('delivery');
 Route::get('/contacts', [SiteController::class, 'contacts'])->name('contacts');
 Route::post('/contacts', [SiteController::class, 'sendContact'])
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:contacts')
     ->name('contacts.send');
 Route::get('/gallery', [SiteController::class, 'gallery'])->name('gallery');
 Route::get('/news', [SiteController::class, 'news'])->name('news.index');

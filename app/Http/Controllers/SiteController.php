@@ -3,24 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Models\BreedingCat;
-use App\Models\ContactRequest;
 use App\Models\ContentPage;
 use App\Models\GalleryImage;
 use App\Models\Kitten;
 use App\Models\Litter;
 use App\Models\NewsPost;
 use App\Models\Review;
-use App\Models\SiteSetting;
 use App\Models\Slide;
+use App\Services\ContactRequestMailer;
+use App\Services\ContactRequestSubmission;
+use App\Services\SmartCaptcha;
 use App\Support\BurmeseColors;
 use App\Support\MediaUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Throwable;
 
 class SiteController extends Controller
 {
@@ -375,6 +373,8 @@ class SiteController extends Controller
 
     public function sendContact(Request $request): RedirectResponse
     {
+        $request->session()->forget('metrika_goal');
+
         $data = $request->validate([
             'kitten_id' => [
                 'nullable',
@@ -391,73 +391,22 @@ class SiteController extends Controller
             'privacy_consent.accepted' => 'Подтвердите согласие на обработку персональных данных.',
         ]);
 
-        $attribution = (array) $request->session()->get('attribution', []);
+        app(SmartCaptcha::class)->validate($request);
 
-        $contactRequest = ContactRequest::query()->create([
-            'kitten_id' => $data['kitten_id'] ?? null,
-            'name' => $data['name'],
-            'phone' => $data['phone'],
-            'email' => $data['email'] ?? null,
-            'message' => $data['message'],
-            'privacy_consented_at' => now(),
-            'privacy_consent_version' => config('legal.documents.personal_data_consent.version'),
-            'utm_source' => $attribution['utm_source'] ?? null,
-            'utm_medium' => $attribution['utm_medium'] ?? null,
-            'utm_campaign' => $attribution['utm_campaign'] ?? null,
-            'utm_content' => $attribution['utm_content'] ?? null,
-            'utm_term' => $attribution['utm_term'] ?? null,
-            'yclid' => $attribution['yclid'] ?? null,
-            'landing_url' => $attribution['landing_url'] ?? null,
-            'referrer_url' => $attribution['referrer_url'] ?? null,
-            'status' => 'new',
-            'mail_status' => 'pending',
-        ]);
+        $contactRequest = app(ContactRequestSubmission::class)->create(
+            $data,
+            (array) $request->session()->get('attribution', []),
+        );
 
-        $contactRequest->load('kitten');
-        $to = $this->site()['email'] ?: config('mail.from.address');
-        $kittenLabel = $contactRequest->kitten?->display_name;
-        $subject = $kittenLabel
-            ? "Заявка по котёнку {$kittenLabel} — МарМелАма"
-            : 'Сообщение с сайта МарМелАма';
-        $body = implode("\n", array_filter([
-            "Заявка №{$contactRequest->id}",
-            $kittenLabel ? "Котёнок: {$kittenLabel}" : null,
-            "Имя: {$data['name']}",
-            "Телефон: {$data['phone']}",
-            'Email: '.($data['email'] ?? 'не указан'),
-            'Источник: '.$contactRequest->source_label,
-            filled($contactRequest->utm_campaign) ? 'Кампания: '.$contactRequest->utm_campaign : null,
-            filled($contactRequest->utm_term) ? 'Поисковый запрос: '.$contactRequest->utm_term : null,
-            '',
-            $data['message'],
-        ], fn (?string $line): bool => $line !== null));
+        $response = back()->with('status', 'Заявка принята. Мы свяжемся с вами.');
 
-        try {
-            Mail::raw($body, function ($message) use ($data, $subject, $to): void {
-                $message->to($to)->subject($subject);
-
-                if (filled($data['email'] ?? null)) {
-                    $message->replyTo($data['email'], $data['name']);
-                }
-            });
-
-            $contactRequest->update([
-                'mail_status' => 'sent',
-                'mail_sent_at' => now(),
-                'mail_error' => null,
-            ]);
-        } catch (Throwable $exception) {
-            report($exception);
-
-            $contactRequest->update([
-                'mail_status' => 'failed',
-                'mail_error' => Str::limit($exception->getMessage(), 2000, ''),
-            ]);
+        if ($contactRequest === null || $contactRequest->status === 'spam') {
+            return $response;
         }
 
-        return back()
-            ->with('status', 'Заявка принята. Мы свяжемся с вами.')
-            ->with('metrika_goal', 'contact_request_sent');
+        app(ContactRequestMailer::class)->send($contactRequest);
+
+        return $response->with('metrika_goal', 'contact_request_sent');
     }
 
     public function gallery(): View
@@ -511,14 +460,5 @@ class SiteController extends Controller
         $images = $model?->images;
 
         return is_array($images) ? ($images[0] ?? null) : null;
-    }
-
-    private function site(): array
-    {
-        $settings = SiteSetting::query()->pluck('value', 'key');
-
-        return [
-            'email' => $settings->get('admin_email', 'balovatskaya@mail.ru'),
-        ];
     }
 }

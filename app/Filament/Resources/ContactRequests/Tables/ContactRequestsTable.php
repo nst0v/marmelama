@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\ContactRequests\Tables;
 
+use App\Filament\Resources\ContactRequests\Actions\ContactRequestActions;
+use App\Filament\Resources\ContactRequests\Pages\ListContactRequests;
 use App\Models\ContactRequest;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -9,6 +11,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 class ContactRequestsTable
@@ -63,6 +66,7 @@ class ContactRequestsTable
                     ->color(fn (ContactRequest $record): string => match ($record->mail_status) {
                         'sent' => 'success',
                         'failed' => 'danger',
+                        'suppressed' => 'gray',
                         default => 'warning',
                     }),
                 TextColumn::make('created_at')
@@ -73,7 +77,10 @@ class ContactRequestsTable
             ->filters([
                 SelectFilter::make('status')
                     ->label('Статус заявки')
-                    ->options(ContactRequest::STATUSES),
+                    ->options(fn (ListContactRequests $livewire): array => $livewire->activeTab === 'all'
+                        ? ContactRequest::STATUSES
+                        : Arr::except(ContactRequest::STATUSES, ['spam']))
+                    ->visible(fn (ListContactRequests $livewire): bool => $livewire->activeTab !== 'spam'),
                 SelectFilter::make('mail_status')
                     ->label('Отправка письма')
                     ->options(ContactRequest::MAIL_STATUSES),
@@ -81,6 +88,8 @@ class ContactRequestsTable
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()->label('Статус'),
+                ContactRequestActions::markSpam(),
+                ContactRequestActions::restore(),
                 DeleteAction::make()->label('Удалить'),
             ]);
     }

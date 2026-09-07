@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'mail_status',
     'mail_sent_at',
     'mail_error',
+    'spam_reasons',
+    'submission_fingerprint',
 ])]
 class ContactRequest extends Model
 {
@@ -35,12 +37,15 @@ class ContactRequest extends Model
         'read' => 'Просмотрена',
         'in_progress' => 'В работе',
         'closed' => 'Закрыта',
+        'spam' => 'Спам',
     ];
 
     public const MAIL_STATUSES = [
         'pending' => 'Ожидает отправки',
+        'sending' => 'Отправляется',
         'sent' => 'Письмо отправлено',
         'failed' => 'Ошибка отправки',
+        'suppressed' => 'Не отправляется (спам)',
     ];
 
     protected function casts(): array
@@ -48,6 +53,7 @@ class ContactRequest extends Model
         return [
             'mail_sent_at' => 'datetime',
             'privacy_consented_at' => 'datetime',
+            'spam_reasons' => 'array',
         ];
     }
 
@@ -64,6 +70,15 @@ class ContactRequest extends Model
     public function getMailStatusLabelAttribute(): string
     {
         return self::MAIL_STATUSES[$this->mail_status] ?? $this->mail_status;
+    }
+
+    public function getSpamReasonLabelsAttribute(): array
+    {
+        return array_map(fn (string $reason): string => match ($reason) {
+            'promotional_link' => 'Ссылка вместе с рекламой выигрышей или казино.',
+            'manual' => 'Отмечено как спам вручную.',
+            default => 'Подозрительное содержимое.',
+        }, $this->spam_reasons ?? []);
     }
 
     public function getSourceLabelAttribute(): string

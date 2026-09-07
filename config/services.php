@@ -39,4 +39,10 @@ return [
         'id' => env('YANDEX_METRIKA_ID'),
     ],
 
+    'smartcaptcha' => [
+        'enabled' => (bool) env('SMARTCAPTCHA_ENABLED', false),
+        'site_key' => env('SMARTCAPTCHA_SITE_KEY'),
+        'secret_key' => env('SMARTCAPTCHA_SECRET_KEY'),
+    ],
+
 ];

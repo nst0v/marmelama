@@ -37,8 +37,17 @@ class ContactRequestInfolist
                             ]),
                         TextEntry::make('message')
                             ->label('Сообщение')
-                            ->prose()
+                            ->extraAttributes(['style' => 'white-space: pre-wrap'])
                             ->columnSpanFull(),
+                    ])
+                    ->columnSpanFull(),
+                Section::make('Спам')
+                    ->description('Заявка исключена из основного списка. Если это настоящий клиент, нажмите «Восстановить».')
+                    ->visible(fn (ContactRequest $record): bool => $record->status === 'spam')
+                    ->schema([
+                        TextEntry::make('spam_reason_labels')
+                            ->label('Причина')
+                            ->listWithLineBreaks(),
                     ])
                     ->columnSpanFull(),
                 Section::make('Контакты')
@@ -49,13 +58,13 @@ class ContactRequestInfolist
                                     ->label('Имя'),
                                 TextEntry::make('phone')
                                     ->label('Телефон')
-                                    ->url(fn (?string $state): ?string => filled($state)
+                                    ->url(fn (?string $state, ContactRequest $record): ?string => $record->status !== 'spam' && filled($state)
                                         ? 'tel:'.preg_replace('/[^\d+]/', '', $state)
                                         : null),
                                 TextEntry::make('email')
                                     ->label('Почта')
                                     ->placeholder('Не указана')
-                                    ->url(fn (?string $state): ?string => filled($state) ? 'mailto:'.$state : null),
+                                    ->url(fn (?string $state, ContactRequest $record): ?string => $record->status !== 'spam' && filled($state) ? 'mailto:'.$state : null),
                             ]),
                     ])
                     ->columnSpanFull(),
@@ -104,13 +113,13 @@ class ContactRequestInfolist
                         TextEntry::make('landing_url')
                             ->label('Страница входа')
                             ->placeholder('Не определена')
-                            ->url(fn (?string $state): ?string => filter_var($state, FILTER_VALIDATE_URL) ? $state : null)
+                            ->url(fn (?string $state, ContactRequest $record): ?string => $record->status !== 'spam' && filter_var($state, FILTER_VALIDATE_URL) ? $state : null)
                             ->openUrlInNewTab()
                             ->columnSpanFull(),
                         TextEntry::make('referrer_url')
                             ->label('Предыдущая страница')
                             ->placeholder('Не определена')
-                            ->url(fn (?string $state): ?string => filter_var($state, FILTER_VALIDATE_URL) ? $state : null)
+                            ->url(fn (?string $state, ContactRequest $record): ?string => $record->status !== 'spam' && filter_var($state, FILTER_VALIDATE_URL) ? $state : null)
                             ->openUrlInNewTab()
                             ->columnSpanFull(),
                     ])
@@ -125,6 +134,7 @@ class ContactRequestInfolist
                                     ->color(fn (ContactRequest $record): string => match ($record->mail_status) {
                                         'sent' => 'success',
                                         'failed' => 'danger',
+                                        'suppressed' => 'gray',
                                         default => 'warning',
                                     }),
                                 TextEntry::make('mail_sent_at')
@@ -144,7 +154,7 @@ class ContactRequestInfolist
                         TextEntry::make('internal_notes')
                             ->hiddenLabel()
                             ->placeholder('Заметок пока нет')
-                            ->prose(),
+                            ->extraAttributes(['style' => 'white-space: pre-wrap']),
                     ])
                     ->columnSpanFull(),
             ]);
