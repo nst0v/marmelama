@@ -76,6 +76,7 @@ class ContactRequest extends Model
     {
         return array_map(fn (string $reason): string => match ($reason) {
             'promotional_link' => 'Ссылка вместе с рекламой выигрышей или казино.',
+            'generic_enquiry_template' => 'Текст совпадает с подтверждённым шаблоном спам-заявки.',
             'manual' => 'Отмечено как спам вручную.',
             default => 'Подозрительное содержимое.',
         }, $this->spam_reasons ?? []);

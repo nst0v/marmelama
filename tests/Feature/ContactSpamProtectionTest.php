@@ -9,6 +9,7 @@ use App\Services\ContactRequestMailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Mail;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
@@ -46,6 +47,54 @@ class ContactSpamProtectionTest extends TestCase
 
         // The mailer also enforces quarantine if another caller invokes it.
         app(ContactRequestMailer::class)->send($request);
+    }
+
+    #[DataProvider('genericSpamMessages')]
+    public function test_confirmed_generic_template_is_quarantined_without_a_link(string $message): void
+    {
+        Mail::shouldReceive('raw')->never();
+
+        $this->post(route('contacts.send'), $this->payload(['message' => $message]))
+            ->assertSessionHas('status', 'Заявка принята. Мы свяжемся с вами.')
+            ->assertSessionMissing('metrika_goal');
+
+        $request = ContactRequest::query()->sole();
+        $this->assertSame('spam', $request->status);
+        $this->assertSame('suppressed', $request->mail_status);
+        $this->assertSame(['generic_enquiry_template'], $request->spam_reasons);
+        $this->assertSame(['Текст совпадает с подтверждённым шаблоном спам-заявки.'], $request->spam_reason_labels);
+        $this->assertNull($request->mail_sent_at);
+    }
+
+    public static function genericSpamMessages(): array
+    {
+        return [
+            'generic service and guarantees' => ['Здравствуйте! Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.'],
+            'generic cooperation and budget' => ['Добрый день! Нужен расчёт: условия сотрудничества. Важно уложиться в бюджет. Готов обсудить детали по телефону.'],
+        ];
+    }
+
+    #[DataProvider('ordinaryBudgetAndGuaranteeMessages')]
+    public function test_real_budget_and_guarantee_enquiries_are_delivered(string $message): void
+    {
+        Mail::shouldReceive('raw')->once();
+
+        $this->post(route('contacts.send'), $this->payload(['message' => $message]))
+            ->assertSessionHas('metrika_goal', 'contact_request_sent');
+
+        $request = ContactRequest::query()->sole();
+        $this->assertSame('new', $request->status);
+        $this->assertSame('sent', $request->mail_status);
+        $this->assertNull($request->spam_reasons);
+    }
+
+    public static function ordinaryBudgetAndGuaranteeMessages(): array
+    {
+        return [
+            'specific health guarantee' => ['Здравствуйте! Интересуют гарантии здоровья котёнка. Готов обсудить детали по телефону.'],
+            'delivery estimate' => ['Добрый день! Нужен расчёт: доставка котёнка в Москву. Важно уложиться в бюджет. Готов обсудить детали по телефону.'],
+            'short ordinary enquiry' => ['Здравствуйте! Интересуют гарантии. Готов обсудить детали по телефону.'],
+        ];
     }
 
     public function test_ordinary_foreign_enquiry_with_link_keeps_recipient_body_and_reply_to(): void

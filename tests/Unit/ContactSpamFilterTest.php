@@ -37,6 +37,45 @@ class ContactSpamFilterTest extends TestCase
         ];
     }
 
+    #[DataProvider('genericEnquiryTemplates')]
+    public function test_it_quarantines_complete_owner_confirmed_templates(array $data): void
+    {
+        $this->assertSame(['generic_enquiry_template'], (new ContactSpamFilter)->reasons($data));
+    }
+
+    public static function genericEnquiryTemplates(): array
+    {
+        return [
+            'reported guarantee template with synthetic contact data' => [[
+                'name' => 'Пример',
+                'email' => 'example@example.com',
+                'phone' => '89990000000',
+                'message' => 'Здравствуйте! Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.',
+            ]],
+            'reported budget template with synthetic contact data' => [[
+                'name' => 'Другой пример',
+                'email' => 'another@example.org',
+                'phone' => '+7 (999) 000-00-01',
+                'message' => 'Добрый день! Нужен расчёт: условия сотрудничества. Важно уложиться в бюджет. Готов обсудить детали по телефону.',
+            ]],
+            'guarantee template without greeting' => [['message' => 'Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.']],
+            'budget template without greeting' => [['message' => 'Нужен расчёт: условия сотрудничества. Важно уложиться в бюджет. Готов обсудить детали по телефону.']],
+            'uppercase, whitespace and е instead of ё' => [['message' => "  ДОБРЫЙ ДЕНЬ!\nНужен расчет:   условия сотрудничества.\tВажно уложиться в бюджет. Готов обсудить детали по телефону.  "]],
+            'punctuation variants and no terminal punctuation' => [['message' => 'Здравствуйте, вопрос по теме — ваша услуга; интересуют гарантии! Готов обсудить детали по телефону']],
+            'HTML entities and zero width characters' => [['message' => "Здравствуйте&#33; Вопрос по теме&#58; ваша услу\u{200B}га. Интересуют&nbsp;гарантии. Готов обсудить детали по телефону."]],
+            'morning greeting' => [['message' => 'Доброе утро. Нужен расчёт: условия сотрудничества. Важно уложиться в бюджет. Готов обсудить детали по телефону.']],
+            'evening greeting' => [['message' => 'Добрый вечер! Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.']],
+        ];
+    }
+
+    public function test_a_known_template_does_not_override_an_independent_promotional_link_reason(): void
+    {
+        $this->assertSame(['generic_enquiry_template', 'promotional_link'], (new ContactSpamFilter)->reasons([
+            'name' => 'Free spins https://example.com',
+            'message' => 'Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.',
+        ]));
+    }
+
     #[DataProvider('ordinaryMessages')]
     public function test_it_preserves_ordinary_enquiries(array $data): void
     {
@@ -62,6 +101,20 @@ class ContactSpamFilterTest extends TestCase
             'subdomain email is not a link' => [['message' => 'Free spins at example@mail.example.com']],
             'file extension is not a link' => [['message' => 'Free spins in attachment photo.jpg']],
             'HTML ordinary enquiry' => [['message' => '<a href="https://example.com/casino">Интересует этот котенок</a>']],
+            // These words are normal customer concerns, not sufficient spam evidence.
+            'guarantees without the whole template' => [['message' => 'Здравствуйте! Интересуют гарантии. Готов обсудить детали по телефону.']],
+            'budget without the whole template' => [['message' => 'Добрый день! Важно уложиться в бюджет. Готов обсудить детали по телефону.']],
+            'cooperation enquiry' => [['message' => 'Здравствуйте! Интересуют условия сотрудничества. Готов обсудить детали по телефону.']],
+            'callback request' => [['message' => 'Готов обсудить детали по телефону.']],
+            'generic service enquiry without stock concern' => [['message' => 'Здравствуйте! Вопрос по теме: ваша услуга. Готов обсудить детали по телефону.']],
+            'kitten enquiry with a stock guarantee concern' => [['message' => 'Здравствуйте! Вопрос по теме: ваш котёнок. Интересуют гарантии. Готов обсудить детали по телефону.']],
+            'delivery enquiry with a stock budget concern' => [['message' => 'Добрый день! Нужен расчёт: доставка в Омск. Важно уложиться в бюджет. Готов обсудить детали по телефону.']],
+            'health enquiry with a stock opening' => [['message' => 'Здравствуйте! Вопрос по теме: ваша услуга. Интересуют гарантии здоровья котёнка. Готов обсудить детали по телефону.']],
+            // A complete template embedded in a specific enquiry is still accepted.
+            'specific kitten question before a complete template' => [['message' => 'Сколько стоит котёнок Луна? Здравствуйте! Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.']],
+            'specific delivery question after a complete template' => [['message' => 'Добрый день! Нужен расчёт: условия сотрудничества. Важно уложиться в бюджет. Готов обсудить детали по телефону. Возможна доставка котёнка в Томск?']],
+            'template only in contact name' => [['name' => 'Вопрос по теме: ваша услуга. Интересуют гарантии. Готов обсудить детали по телефону.', 'message' => 'Можно узнать стоимость?']],
+            'short legitimate message does not need a kitten keyword' => [['message' => 'Здравствуйте, сколько стоит доставка?']],
             'empty form' => [[]],
         ];
     }

@@ -18,11 +18,14 @@ REGEX;
      */
     public function reasons(array $data): array
     {
+        $reasons = $this->isGenericEnquiryTemplate($data['message'] ?? '')
+            ? ['generic_enquiry_template']
+            : [];
         $text = $this->normalize(($data['name'] ?? '')."\n".($data['message'] ?? ''));
         $prose = preg_replace(self::LINK_PATTERN, ' ', $text, -1, $linkCount);
 
         if ($linkCount === 0 || $prose === null) {
-            return [];
+            return $reasons;
         }
 
         // URL paths often contain arbitrary names; do not score their keywords.
@@ -54,7 +57,22 @@ REGEX;
             $prose,
         ));
 
-        return $gamblingPromotion || $moneyPromotion ? ['promotional_link'] : [];
+        return $gamblingPromotion || $moneyPromotion ? [...$reasons, 'promotional_link'] : $reasons;
+    }
+
+    private function isGenericEnquiryTemplate(string $message): bool
+    {
+        $message = str_replace('ё', 'е', $this->normalize($message));
+        $message = trim(preg_replace('/[\p{P}\s]+/u', ' ', $message) ?? '');
+
+        // Only these complete, owner-confirmed templates are known spam. Matching
+        // fragments or generic budget/guarantee words would quarantine real leads.
+        return $this->matches(
+            '/\A(?:(?:здравствуйте|добрый день|доброе утро|добрый вечер) )?'
+            .'(?:вопрос по теме ваша услуга интересуют гарантии|нужен расчет условия сотрудничества важно уложиться в бюджет)'
+            .' готов обсудить детали по телефону\z/u',
+            $message,
+        );
     }
 
     private function normalize(string $value): string
