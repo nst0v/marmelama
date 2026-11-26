@@ -924,8 +924,10 @@ p { margin: 0; }
 .footer-messenger:hover { border-color: rgba(216, 191, 165, .48); background: rgba(255, 255, 255, .1); color: #fff; transform: translateY(-2px); }
 .footer-messenger:focus-visible { outline: 3px solid rgba(216, 191, 165, .48); outline-offset: 3px; }
 .footer-bottom { display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: center; border-top: 1px solid rgba(255,255,255,.12); margin-top: 48px; padding-top: 22px; color: rgba(255,255,255,.48); font-size: 12px; }
-.footer-developer { display: inline-flex; align-items: center; justify-content: center; gap: 7px; justify-self: center; border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; padding: 8px 14px; color: rgba(255, 255, 255, .72); transition: border-color .2s ease, background-color .2s ease, color .2s ease; }
-.footer-developer:hover { border-color: rgba(216, 191, 165, .42); background: rgba(255, 255, 255, .06); color: #fff; }
+.footer-developer { justify-self: center; color: rgba(255, 255, 255, .64); }
+.footer-developer a { color: rgba(255, 255, 255, .84); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; transition: color .2s ease; }
+.footer-developer a:hover, .footer-developer a:focus-visible { color: #fff; }
+.footer-developer a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 2px; }
 .footer-legal { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px; justify-self: end; }
 .footer-politics, .footer-cookie-settings { color: rgba(255,255,255,.48); }
 .footer-cookie-settings { border: 0; padding: 0; background: transparent; font: inherit; cursor: pointer; }

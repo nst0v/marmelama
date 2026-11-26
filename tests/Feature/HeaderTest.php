@@ -227,8 +227,8 @@ class HeaderTest extends TestCase
         $this->assertStringContainsString('images/messengers/max.png', $footerHtml);
         $this->assertStringContainsString('images/messengers/telegram.svg', $footerHtml);
         $this->assertStringContainsString('images/messengers/whatsapp.svg', $footerHtml);
-        $this->assertStringContainsString('Разработаем сайт для вас', $footerHtml);
-        $this->assertStringContainsString('https://max.ru/u/f9LHodD0cOJDqN_zS_D2YQqZoU_FK0wjb0ejeJUjZlesoCXwVEDair7LHHg', $footerHtml);
+        $this->assertStringContainsString('Разработано в студии', $footerHtml);
+        $this->assertStringContainsString('href="https://webprizma.ru/" target="_blank" rel="noopener noreferrer">WebPrizma</a>', $footerHtml);
         $this->assertStringNotContainsString('Instagram', $footerHtml);
         $this->assertStringNotContainsString('Покупателям', $footerHtml);
         $this->assertStringNotContainsString('#how-to-buy', $footerHtml);

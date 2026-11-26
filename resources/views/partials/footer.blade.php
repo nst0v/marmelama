@@ -59,10 +59,9 @@
 
     <div class="container footer-bottom">
         <span>© {{ date('Y') }} МарМелАма · {{ config('legal.operator.name') }} · ИНН {{ config('legal.operator.inn') }}</span>
-        <a class="footer-developer" href="https://max.ru/u/f9LHodD0cOJDqN_zS_D2YQqZoU_FK0wjb0ejeJUjZlesoCXwVEDair7LHHg" target="_blank" rel="noopener noreferrer">
-            Разработаем сайт для вас
-            <span aria-hidden="true">↗</span>
-        </a>
+        <span class="footer-developer">
+            Разработано в студии <a href="https://webprizma.ru/" target="_blank" rel="noopener noreferrer">WebPrizma</a>
+        </span>
         <div class="footer-legal">
             @if((int) config('services.yandex_metrika.id') > 0)
                 <button class="footer-cookie-settings" type="button" data-analytics-consent-settings>Настройки cookie</button>
