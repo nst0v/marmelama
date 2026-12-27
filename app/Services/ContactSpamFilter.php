@@ -18,7 +18,9 @@ REGEX;
      */
     public function reasons(array $data): array
     {
-        $reasons = $this->isGenericEnquiryTemplate($data['message'] ?? '')
+        $generic = $this->isGenericEnquiryTemplate($data['message'] ?? '')
+            || $this->isCallbackContactTemplate((string) ($data['phone'] ?? ''), $data['message'] ?? '');
+        $reasons = $generic
             ? ['generic_enquiry_template']
             : [];
         $text = $this->normalize(($data['name'] ?? '')."\n".($data['message'] ?? ''));
@@ -58,6 +60,49 @@ REGEX;
         ));
 
         return $gamblingPromotion || $moneyPromotion ? [...$reasons, 'promotional_link'] : $reasons;
+    }
+
+    // A repeated mobile number, a missed-call clause and a request to message.
+    // Only flag the enquiry when no words describing the actual task remain.
+    private function isCallbackContactTemplate(string $phone, string $text): bool
+    {
+        if ($text === '' || strlen($text) > 1024) {
+            return false;
+        }
+        $digits = preg_replace('/[^0-9]/', '', $phone);
+        if (!preg_match('/\A[78]?(9[0-9]{9})\z/', $digits, $number)) {
+            return false;
+        }
+        $text = preg_replace('/\p{Cf}+/u', '', html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($text === null) {
+            return false;
+        }
+        $text = trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text) ?? '');
+        if (!preg_match('/(?<![0-9])(?:[78] ?)?(9(?: ?[0-9]){9})(?![0-9])/', $text, $match)
+            || str_replace(' ', '', $match[1]) !== $number[1]) {
+            return false;
+        }
+        $text = str_replace($match[0], ' ', $text);
+        $required = [
+            '~(?<!\p{L})(?:whats\s?app|в[ао](?:тс|ц|тз|с)\s?[аэ]пп?|макс|max|мессенджер(?:е)?)(?!\p{L})~iu',
+            '~(?<!\p{L})(?:(?:на)?пишите|написать|свяжитесь)(?!\p{L})~iu',
+            '~(?<!\p{L})(?:не\s+(?:отвечу|отвечаю|ответить|дозвонитесь|дозвониться|возьму|беру|смогу\s+(?:ответить'
+                . '|взять\s+трубку)|получится\s+дозвониться|всегда\s+могу\s+ответить))(?!\p{L})~iu',
+        ];
+        foreach ($required as $pattern) {
+            $text = preg_replace($pattern, ' ', $text, -1, $count);
+            if ($text === null || !$count) {
+                return false;
+            }
+        }
+        $rest = preg_replace(
+            '~(?<!\p{L})(?:здравствуйте|здравствуй|добрый|доброе|день|вечер|утро|привет|если|что|я|могу|мне|меня'
+            . '|на|звонок|телефонный|телефон|мобильный|трубку|в|или|и|со|мной|через|можно|пожалуйста'
+            . '|спасибо|буду|доступен|доступна|то|сразу|же|лучше|по|номеру|этот|этому|номер)(?!\p{L})~iu',
+            ' ',
+            $text
+        );
+        return $rest !== null && trim($rest) === '';
     }
 
     private function isGenericEnquiryTemplate(string $message): bool
